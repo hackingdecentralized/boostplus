@@ -602,12 +602,11 @@ services:
   # 11. Order-flow trace decoder: gz+bincode -> plain text, continuously.
   # ===========================================================================
   trace-decoder:
-    build:
-      context: .
-      dockerfile: Dockerfile.rbuilder
-      args:
-        RBUILDER_REPO: ${RBUILDER_REPO:-https://github.com/hackingdecentralized/rbuilder.git}
-        RBUILDER_COMMIT: ${RBUILDER_COMMIT:-db8e5b57f7d3d086131eb9f48502fde85763fae6}
+    # Built by the rbuilder service - same reason as txgen above: two services
+    # declaring an identical build for one tag race to export it under
+    # `docker compose up --build`. rbuilder is the single builder of this image
+    # and is what `make build` targets. This service only needs the
+    # orderflow-report-decoder binary that image already contains.
     image: boostplus-devnet/rbuilder:${RBUILDER_COMMIT:-db8e5b57f7d3d086131eb9f48502fde85763fae6}
     container_name: trace-decoder
     networks: [devnet]
