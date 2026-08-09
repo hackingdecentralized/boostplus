@@ -1,0 +1,16 @@
+# The rbuilder image only needs local-backtest/ from this context; keep the
+# build context small and never ship experiment data or a populated .env.
+.git
+.env
+**/__pycache__
+**/*.pyc
+experiments/
+logs/
+docs/
+README.md
+Makefile
+docker-compose.yml
+.env.example
+configs/
+scripts/
+workload/

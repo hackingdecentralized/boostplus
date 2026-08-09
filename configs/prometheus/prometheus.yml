@@ -1,0 +1,45 @@
+# Prometheus for the local devnet. Started only with:
+#   docker compose --profile observability up -d prometheus
+# Everything it scrapes is inside the private `boostplus-devnet` bridge network.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+  external_labels:
+    env: boostplus-devnet
+
+scrape_configs:
+  - job_name: rbuilder
+    metrics_path: /debug/metrics/prometheus
+    static_configs:
+      - targets: ["rbuilder:6060"]
+        labels: {component: builder}
+
+  - job_name: reth
+    static_configs:
+      - targets: ["reth:9001"]
+        labels: {component: execution}
+
+  - job_name: lighthouse-bn
+    static_configs:
+      - targets: ["lighthouse-bn:5054"]
+        labels: {component: consensus}
+
+  - job_name: lighthouse-vc
+    static_configs:
+      - targets: ["lighthouse-vc:5064"]
+        labels: {component: validator}
+
+  - job_name: relay-api
+    static_configs:
+      - targets: ["relay-api:9062"]
+        labels: {component: relay}
+
+  - job_name: relay-housekeeper
+    static_configs:
+      - targets: ["relay-housekeeper:9064"]
+        labels: {component: relay}
+
+  - job_name: mev-boost
+    static_configs:
+      - targets: ["mev-boost:18551"]
+        labels: {component: mev-boost}

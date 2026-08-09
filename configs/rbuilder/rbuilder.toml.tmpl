@@ -1,0 +1,145 @@
+# =============================================================================
+#  rbuilder live configuration - local devnet
+# =============================================================================
+#  Rendered by scripts/entrypoint-rbuilder.sh with `envsubst` into
+#  /shared/rbuilder/rbuilder.runtime.toml, then started with
+#      rbuilder run /shared/rbuilder/rbuilder.runtime.toml
+#
+#  Every field below exists in rbuilder's BaseConfig / Config
+#  (crates/rbuilder/src/live_builder/base_config.rs, config.rs) and is
+#  documented in the upstream docs/CONFIG.md. No invented fields.
+#
+#  ###########################################################################
+#  #  TEST-ONLY KEYS. NEVER POINT THIS CONFIG AT A PUBLIC RELAY OR NETWORK.  #
+#  ###########################################################################
+
+# --- logging -----------------------------------------------------------------
+log_json  = false
+log_color = false
+log_level = "${RBUILDER_LOG_LEVEL}"
+
+# --- telemetry / Prometheus ---------------------------------------------------
+# Full server also serves Prometheus at /debug/metrics/prometheus.
+full_telemetry_server_ip       = "0.0.0.0"
+full_telemetry_server_port     = 6060
+redacted_telemetry_server_ip   = "0.0.0.0"
+redacted_telemetry_server_port = 6070
+
+# Sqlite file where rbuilder records critical errors.
+error_storage_path = "/shared/rbuilder/errors.sqlite"
+
+# --- chain + execution layer --------------------------------------------------
+# `chain` is handed to reth's chain_value_parser, so a filesystem path to a
+# genesis JSON is accepted in place of a network name.
+chain        = "/shared/genesis.json"
+reth_datadir = "/shared/reth"
+
+# Mempool source. reth is started with --ipcpath /shared/reth.ipc and the
+# socket lives on the shared volume, so rbuilder sees the same file.
+el_node_ipc_path = "/shared/reth.ipc"
+
+# Sparse-trie root hashing. rbuilder refuses to start unless
+# root_hash_use_sparse_trie = true and root_hash_compare_sparse_trie = false
+# (live_root_hash_config() bails otherwise), so these are not optional.
+root_hash_use_sparse_trie     = true
+root_hash_compare_sparse_trie = false
+root_hash_sparse_trie_version = "v1"
+root_hash_threads             = 0
+
+# --- consensus layer ----------------------------------------------------------
+# Payload attribute events are consumed from Lighthouse's
+# /eth/v1/events?topics=payload_attributes SSE stream.
+cl_node_url = ["${RBUILDER_CL_NODE_URL}"]
+
+# --- order input --------------------------------------------------------------
+jsonrpc_server_ip   = "0.0.0.0"
+jsonrpc_server_port = 8645
+# MUST be false: with the default (true) every bundle carrying a replacement
+# uuid is dropped, which would silently disable replaceable/cancellable bundles.
+ignore_cancellable_orders = false
+ignore_blobs              = false
+time_to_keep_mempool_txs_secs = 60
+
+# --- block building -----------------------------------------------------------
+extra_data         = "${RBUILDER_EXTRA_DATA}"
+simulation_threads = 4
+coinbase_secret_key = "env:RBUILDER_COINBASE_SECRET_KEY"
+
+# Which of the [[builders]] instances below run live.
+# Controlled by RBUILDER_LIVE_BUILDERS in .env, e.g.
+#   ["mgp-ordering"]   ["mp-ordering"]   ["mgp-ordering", "mp-ordering"]
+live_builders = ${RBUILDER_LIVE_BUILDERS}
+
+# --- order-flow tracing -------------------------------------------------------
+# One gzip+bincode file per block, named "<block>-<parent_hash>.bin".
+# These contain identifiers and simulation summaries only, NOT signed
+# transactions or bundle bodies.
+orderflow_tracing_store_path = "/shared/rbuilder/traces"
+orderflow_tracing_max_blocks = ${RBUILDER_TRACE_MAX_BLOCKS}
+
+# --- backtest / replay --------------------------------------------------------
+# Used by `backtest-build-block`; see scripts/replay.sh and local-backtest/.
+#
+# NOTE: these MUST stay above the first [[relays]] / [[builders]] header. In
+# TOML every key after a table header belongs to that table, so putting them
+# lower makes them fields of RelayConfig, which rejects them with
+#     unknown field `backtest_fetch_eth_rpc_url`
+backtest_fetch_eth_rpc_url      = "http://reth:8545"
+backtest_fetch_eth_rpc_parallel = 4
+backtest_fetch_output_file      = "/shared/rbuilder/backtest.sqlite"
+backtest_fetch_mempool_data_dir = "/shared/rbuilder/mempool-data"
+backtest_results_store_path     = "/shared/rbuilder/backtest-results.sqlite"
+backtest_builders               = ["mgp-ordering", "mp-ordering"]
+
+# --- relay --------------------------------------------------------------------
+relay_secret_key = "env:RBUILDER_RELAY_SECRET_KEY"
+registration_update_interval_ms = 2000
+
+[[relays]]
+name = "local-relay"
+url  = "${RBUILDER_RELAY_URL}"
+# "full" = use this relay both for validator registration data and for bids.
+mode = "full"
+# The local relay speaks JSON; SSZ and gzip are left off to keep tcpdump and
+# `docker compose logs relay-api` readable while debugging.
+use_ssz_for_submit  = false
+use_gzip_for_submit = false
+optimistic          = false
+${RBUILDER_MAX_BID_LINE}
+
+
+# =============================================================================
+#  Block-building algorithm instances
+# =============================================================================
+#  Adding another instance of an existing algorithm: copy a block, give it a
+#  new `name`, and add that name to live_builders / backtest_builders.
+#
+#  Adding a *new* algorithm implemented inside rbuilder:
+#    1. implement BlockBuildingAlgorithm in
+#       crates/rbuilder/src/building/builders/<your_algo>/
+#    2. add a variant to SpecificBuilderConfig in
+#       crates/rbuilder/src/live_builder/config.rs and wire it in
+#       create_builder()
+#    3. add a [[builders]] block here with algo = "<your-algo>"
+#  configs/rbuilder/custom-algo.example.toml.tmpl shows the config side.
+
+# 1) Order by effective MEV gas price:
+#    (coinbase balance delta after the order) / (gas used).
+#    Counts explicit priority fees AND direct coinbase payments.
+[[builders]]
+name                 = "mgp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "mev-gas-price"
+failed_order_retries = 1
+drop_failed_orders   = true
+
+# 2) Order by maximum absolute profit:
+#    the coinbase balance delta after the order, ignoring gas used.
+[[builders]]
+name                 = "mp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "max-profit"
+failed_order_retries = 1
+drop_failed_orders   = true

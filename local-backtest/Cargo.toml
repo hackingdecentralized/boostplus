@@ -1,0 +1,37 @@
+# =============================================================================
+#  local-backtest
+# =============================================================================
+#  A small extra crate that is injected into the rbuilder cargo workspace at
+#  Docker build time (see Dockerfile.rbuilder). It is deliberately tiny and
+#  completely separate from rbuilder's block-building algorithms: its only job
+#  is to turn locally-produced blocks + locally-recorded order flow into the
+#  SQLite records that rbuilder's own `backtest-build-block` binary already
+#  knows how to read.
+# =============================================================================
+[package]
+name = "local-backtest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "local-backtest"
+path = "src/main.rs"
+
+[dependencies]
+rbuilder = { workspace = true }
+rbuilder-primitives = { workspace = true }
+rbuilder-config = { workspace = true }
+
+alloy-primitives = { workspace = true }
+alloy-rpc-types = { workspace = true }
+alloy-rpc-types-beacon = { workspace = true }
+
+clap = { workspace = true }
+eyre = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+uuid = { workspace = true }
+tracing = { workspace = true }

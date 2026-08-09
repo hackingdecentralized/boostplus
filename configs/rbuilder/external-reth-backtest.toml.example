@@ -1,0 +1,81 @@
+# =============================================================================
+# rbuilder-only historical backtest against an existing mainnet archive Reth
+# =============================================================================
+#
+# Copy this file outside the repository, edit the RPC URL if necessary, and
+# mount the archive Reth datadir at /reth and a writable work directory at
+# /work. See docs/EXTERNAL-RETH.md for the complete procedure and the MDBX/PID
+# namespace requirements.
+#
+# This is for OFFLINE REPLAY only. It contains no relay URL or live builder key.
+# Never reuse the public test keys from this repository on a real network.
+
+log_json  = false
+log_color = false
+log_level = "info,rbuilder=debug"
+
+# The rbuilder image is compiled against Reth v2.2.0. The mounted datadir must
+# use the same database format and contain db/, static_files/ and rocksdb/.
+chain        = "mainnet"
+reth_datadir = "/reth"
+
+# Use a newly generated, disposable key so repeated runs use the same builder
+# address. This key is read from the container environment, not this file.
+coinbase_secret_key = "env:RBUILDER_COINBASE_SECRET_KEY"
+
+# Used by upstream backtest-fetch to read the landed block and historical
+# account nonces. With `docker run --network host` on Linux this is the archive
+# Reth HTTP endpoint on the same host.
+backtest_fetch_eth_rpc_url      = "http://127.0.0.1:8545"
+backtest_fetch_eth_rpc_parallel = 16
+
+# All generated/downloaded historical inputs and results stay under /work.
+backtest_fetch_output_file      = "/work/backtest.sqlite"
+backtest_fetch_mempool_data_dir = "/work/mempool-data"
+backtest_results_store_path     = "/work/backtest-results.sqlite"
+
+backtest_builders = ["mgp-ordering", "mp-ordering", "parallel", "default"]
+live_builders     = ["mgp-ordering", "mp-ordering"]
+
+[[builders]]
+name                 = "mgp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "mev-gas-price"
+failed_order_retries = 1
+drop_failed_orders   = true
+
+[[builders]]
+name                 = "mp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "max-profit"
+failed_order_retries = 1
+drop_failed_orders   = true
+
+# Extra parameter variant; select it explicitly with an additional --builders
+# flag if needed. It is not part of the default four-algorithm comparison.
+[[builders]]
+name                       = "mgp-deadline"
+algo                       = "ordering-builder"
+discard_txs                = true
+sorting                    = "mev-gas-price"
+failed_order_retries       = 0
+drop_failed_orders         = true
+build_duration_deadline_ms = 50
+
+[[builders]]
+name              = "parallel"
+algo              = "parallel-builder"
+discard_txs       = true
+num_threads       = 4
+safe_sorting_only = false
+
+# Boost+ default algorithm. This serde variant exists only in the pinned
+# hackingdecentralized/rbuilder fork used by this artifact.
+[[builders]]
+name              = "default"
+algo              = "default-builder"
+discard_txs       = true
+num_threads       = 4
+safe_sorting_only = false

@@ -1,0 +1,7 @@
+# Pinned direct dependencies for the workload / shim / recorder container.
+# Transitive versions are resolved by pip at image build time; the image tag
+# (boostplus-devnet/workload:1) is rebuilt only when this file changes.
+eth-account==0.13.7
+requests==2.34.2
+# Only used by mempool_parquet.py, to write mempool-dumpster-format files.
+pyarrow==25.0.0

@@ -1,0 +1,141 @@
+# =============================================================================
+#  Example: running extra / custom block-building algorithms
+# =============================================================================
+#  Use this template instead of the default one with:
+#
+#      RBUILDER_CONFIG_TEMPLATE=custom-algo.example.toml.tmpl \
+#      RBUILDER_BACKTEST_TEMPLATE=custom-algo.example.toml.tmpl \
+#      RBUILDER_LIVE_BUILDERS='["mgp-ordering","mp-ordering","mgp-deadline","parallel"]' \
+#      docker compose up -d --force-recreate rbuilder
+#
+#  It is a copy of rbuilder.toml.tmpl with three extra [[builders]] blocks at
+#  the bottom demonstrating the three ways to extend block building.
+# =============================================================================
+
+log_json  = false
+log_color = false
+log_level = "${RBUILDER_LOG_LEVEL}"
+
+full_telemetry_server_ip       = "0.0.0.0"
+full_telemetry_server_port     = 6060
+redacted_telemetry_server_ip   = "0.0.0.0"
+redacted_telemetry_server_port = 6070
+error_storage_path             = "/shared/rbuilder/errors.sqlite"
+
+chain            = "/shared/genesis.json"
+reth_datadir     = "/shared/reth"
+el_node_ipc_path = "/shared/reth.ipc"
+
+root_hash_use_sparse_trie     = true
+root_hash_compare_sparse_trie = false
+root_hash_sparse_trie_version = "v1"
+
+cl_node_url = ["${RBUILDER_CL_NODE_URL}"]
+
+jsonrpc_server_ip         = "0.0.0.0"
+jsonrpc_server_port       = 8645
+ignore_cancellable_orders = false
+
+extra_data          = "${RBUILDER_EXTRA_DATA}"
+simulation_threads  = 4
+coinbase_secret_key = "env:RBUILDER_COINBASE_SECRET_KEY"
+live_builders       = ${RBUILDER_LIVE_BUILDERS}
+
+orderflow_tracing_store_path = "/shared/rbuilder/traces"
+orderflow_tracing_max_blocks = ${RBUILDER_TRACE_MAX_BLOCKS}
+
+relay_secret_key                = "env:RBUILDER_RELAY_SECRET_KEY"
+registration_update_interval_ms = 2000
+
+# MUST stay above the first [[relays]] header: in TOML every key after a table
+# header belongs to that table, so these become RelayConfig fields otherwise and
+# are rejected with `unknown field backtest_fetch_eth_rpc_url`.
+backtest_fetch_eth_rpc_url      = "http://reth:8545"
+backtest_fetch_output_file      = "/shared/rbuilder/backtest.sqlite"
+backtest_fetch_mempool_data_dir = "/shared/rbuilder/mempool-data"
+backtest_results_store_path     = "/shared/rbuilder/backtest-results.sqlite"
+backtest_builders               = ["mgp-ordering", "mp-ordering", "parallel", "default"]
+
+[[relays]]
+name = "local-relay"
+url  = "${RBUILDER_RELAY_URL}"
+mode = "full"
+use_ssz_for_submit  = false
+use_gzip_for_submit = false
+optimistic          = false
+${RBUILDER_MAX_BID_LINE}
+
+
+# --- the two baseline algorithms ---------------------------------------------
+[[builders]]
+name                 = "mgp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "mev-gas-price"
+failed_order_retries = 1
+drop_failed_orders   = true
+
+[[builders]]
+name                 = "mp-ordering"
+algo                 = "ordering-builder"
+discard_txs          = true
+sorting              = "max-profit"
+failed_order_retries = 1
+drop_failed_orders   = true
+
+# =============================================================================
+#  Way 1: another instance of an existing algorithm with different parameters.
+#  Same sorting as mgp-ordering but with a hard EVM deadline and no order
+#  retries - useful for measuring the value lost to a shorter build window.
+# =============================================================================
+[[builders]]
+name                        = "mgp-deadline"
+algo                        = "ordering-builder"
+discard_txs                 = true
+sorting                     = "mev-gas-price"
+failed_order_retries        = 0
+drop_failed_orders          = true
+build_duration_deadline_ms  = 500
+
+# =============================================================================
+#  Way 2: a different algorithm that already exists upstream.
+#  "parallel-builder" is marked experimental in rbuilder's own docs; keep
+#  num_threads small on a laptop.
+# =============================================================================
+[[builders]]
+name              = "parallel"
+algo              = "parallel-builder"
+discard_txs       = true
+num_threads       = 4
+safe_sorting_only = false
+
+# Boost+ default algorithm from the pinned artifact fork.
+[[builders]]
+name              = "default"
+algo              = "default-builder"
+discard_txs       = true
+num_threads       = 4
+safe_sorting_only = false
+
+# =============================================================================
+#  Way 3: your own algorithm, implemented inside rbuilder.
+#
+#  1. Create crates/rbuilder/src/building/builders/my_algo/mod.rs implementing
+#     the BlockBuildingAlgorithm trait (start from
+#     building/builders/ordering_builder.rs).
+#  2. In crates/rbuilder/src/live_builder/config.rs:
+#       - add a variant to `enum SpecificBuilderConfig`
+#         (serde tags it from the `algo` field of this file),
+#       - handle it in `create_builder()`.
+#  3. Uncomment the block below and add "my-algo" to RBUILDER_LIVE_BUILDERS.
+#  4. Rebuild:  make build
+#
+#  Point RBUILDER_REPO and RBUILDER_COMMIT at a pushed commit in your fork so
+#  Dockerfile.rbuilder compiles that exact source revision. See
+#  docs/CUSTOM-ALGORITHM.md for the complete workflow.
+#
+# [[builders]]
+# name        = "my-algo"
+# algo        = "my-algo"
+# discard_txs = true
+# my_custom_parameter = 123
