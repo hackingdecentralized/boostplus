@@ -239,13 +239,28 @@ status-detail:
 	 else echo "  $(YELLOW)starting or unavailable on 127.0.0.1:$(PORT_LIGHTHOUSE_BN_HTTP)$(RESET)"; fi
 	@echo
 	@echo "$(BOLD)relay$(RESET)"
-	@submissions="$$(curl -fsS --max-time 5 \
-	   "http://127.0.0.1:$(PORT_RELAY_API)/relay/v1/data/bidtraces/builder_blocks_received?limit=50" 2>/dev/null \
+	@delivered_json="$$(curl -fsS --max-time 5 \
+	   "http://127.0.0.1:$(PORT_RELAY_API)/relay/v1/data/bidtraces/proposer_payload_delivered?limit=50" 2>/dev/null)"; \
+	 delivered="$$(printf '%s' "$$delivered_json" \
 	   | jq -r 'if type == "array" then length else empty end' 2>/dev/null)"; \
-	 delivered="$$(curl -fsS --max-time 5 \
-	   "http://127.0.0.1:$(PORT_RELAY_API)/relay/v1/data/bidtraces/proposer_payload_delivered?limit=50" 2>/dev/null \
-	   | jq -r 'if type == "array" then length else empty end' 2>/dev/null)"; \
-	 printf '  submissions: %s\n' "$${submissions:-starting/unavailable}"; \
+	 slot="$$(printf '%s' "$$delivered_json" \
+	   | jq -r 'if type == "array" and length > 0 then .[0].slot else empty end' 2>/dev/null)"; \
+	 if [ -z "$$slot" ]; then \
+	   slot="$$(curl -fsS --max-time 5 \
+	     "http://127.0.0.1:$(PORT_LIGHTHOUSE_BN_HTTP)/eth/v1/node/syncing" 2>/dev/null \
+	     | jq -r '.data.head_slot // empty' 2>/dev/null)"; \
+	 fi; \
+	 submissions=""; \
+	 if [ -n "$$slot" ]; then \
+	   submissions="$$(curl -fsS --max-time 5 \
+	     "http://127.0.0.1:$(PORT_RELAY_API)/relay/v1/data/bidtraces/builder_blocks_received?slot=$$slot" 2>/dev/null \
+	     | jq -r 'if type == "array" then length else empty end' 2>/dev/null)"; \
+	 fi; \
+	 if [ -n "$$submissions" ]; then \
+	   printf '  submissions: %s (slot %s)\n' "$$submissions" "$$slot"; \
+	 else \
+	   printf '  submissions: starting/unavailable\n'; \
+	 fi; \
 	 printf '  delivered  : %s\n' "$${delivered:-starting/unavailable}"
 	@echo
 	@echo "$(BOLD)rbuilder$(RESET)"

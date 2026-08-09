@@ -533,11 +533,14 @@ services:
   # 9. Deterministic workload generator.
   # ===========================================================================
   txgen:
-    build:
-      context: ./workload
-      dockerfile: Dockerfile
-      args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim-bookworm}
+    # No `build:` here on purpose. txgen, orderflow-shim and experiment-recorder
+    # are the same image with different commands. When more than one of them
+    # declares an identical build producing the same tag, `docker compose up
+    # --build` runs those builds concurrently and they race to export the tag:
+    #     failed to solve: image "docker.io/boostplus-devnet/workload:1":
+    #     already exists
+    # (intermittent - it only fires when two exports overlap). orderflow-shim is
+    # the single builder of this image, which is also what `make build` targets.
     image: boostplus-devnet/workload:1
     container_name: txgen
     networks: [devnet]
@@ -570,11 +573,7 @@ services:
   # 10. Per-slot experiment recorder (JSON Lines).
   # ===========================================================================
   experiment-recorder:
-    build:
-      context: ./workload
-      dockerfile: Dockerfile
-      args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim-bookworm}
+    # Built by orderflow-shim - see the note on txgen above.
     image: boostplus-devnet/workload:1
     container_name: experiment-recorder
     networks: [devnet]
