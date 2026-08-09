@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="Boost+ logo" align="right" width="400">
+</p>
+
 # Boost+: Equitable, Incentive-Compatible Block Building
 
 [![arXiv](https://img.shields.io/badge/arXiv-2602.04007-b31b1b?logo=arxiv)](https://arxiv.org/abs/2602.04007)
