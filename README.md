@@ -49,6 +49,21 @@ docker compose cp experiment-recorder:/experiments ./experiments-backup
 
 ---
 
+## Locate the Boost+ default algorithm
+
+The `default` builder shipped with this artifact implements the paper's default algorithm, including the graph-based optimization discussed in Appendix D-B. For large conflict groups, it constructs an order-interaction graph, selects a deterministic seed set, decomposes the residual graph into independent connected components, and solves them recursively.
+
+The relevant implementation path is:
+
+- [`DefaultBuilder` configuration and dispatch](https://github.com/hackingdecentralized/rbuilder/blob/db8e5b57f7d3d086131eb9f48502fde85763fae6/crates/rbuilder/src/live_builder/config.rs#L98-L104)
+- [Boost+ backtest entry point](https://github.com/hackingdecentralized/rbuilder/blob/db8e5b57f7d3d086131eb9f48502fde85763fae6/crates/rbuilder/src/building/builders/parallel_builder/mod.rs#L410-L467)
+- [Core recursive default algorithm](https://github.com/hackingdecentralized/rbuilder/blob/db8e5b57f7d3d086131eb9f48502fde85763fae6/crates/rbuilder/src/building/builders/parallel_builder/conflict_resolvers.rs#L313-L357)
+- [Recursive decomposition and seed selection](https://github.com/hackingdecentralized/rbuilder/blob/db8e5b57f7d3d086131eb9f48502fde85763fae6/crates/rbuilder/src/building/builders/parallel_builder/conflict_resolvers.rs#L555-L617)
+
+`make backtest BLOCK=N BUILDERS="default"` exercises this implementation.
+
+---
+
 ## Everything else
 
 | Document | Contents |
