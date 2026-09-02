@@ -10,7 +10,7 @@
 
 This repository contains the artifact accompanying **"Boost+: Equitable, Incentive-Compatible Block Building,"** accepted at the **Network and Distributed System Security (NDSS) Symposium 2027**.
 
-The artifact provides a self-contained Docker Compose environment for the paper's block-building experiments. It runs a private proof-of-stake Ethereum chain -- Reth, Lighthouse, a local mev-boost-relay, mev-boost and [rbuilder](https://github.com/hackingdecentralized/rbuilder) (Boost+ fork, branch `boost+`) -- generates deterministic order flow, and replays the resulting blocks through rbuilder's block-building algorithms offline.
+The artifact provides a self-contained Docker Compose environment for the paper's block-building experiments. It runs a private proof-of-stake Ethereum chain -- Reth, Lighthouse, a local mev-boost-relay, mev-boost, and [rbuilder](https://github.com/hackingdecentralized/rbuilder) (Boost+ fork, branch `boost+`) -- generates deterministic order flow, and replays the resulting blocks through rbuilder's block-building algorithms offline.
 
 ---
 
@@ -72,7 +72,7 @@ The relevant implementation path is:
 
 | Document | Contents |
 |---|---|
-| [`docs/EXTERNAL-RETH.md`](docs/EXTERNAL-RETH.md) | Run only rbuilder against a matching archive Reth snapshot or same-host node; required state/order inputs, commands and live-mode boundary |
+| [`docs/EXTERNAL-RETH.md`](docs/EXTERNAL-RETH.md) | Run only rbuilder against a matching archive Reth snapshot or same-host node; required state/order inputs, commands, and live-mode boundary |
 | [`docs/CUSTOM-ALGORITHM.md`](docs/CUSTOM-ALGORITHM.md) | Optional: build a pinned rbuilder fork and compare a new algorithm on the same captured block |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Service topology, slot-by-slot block production, pinned versions and compatibility assumptions, service ports, repository layout |
 | [`docs/ORDERFLOW.md`](docs/ORDERFLOW.md) | Submitting transactions and bundles, replaceable bundles and cancellations, what the `mev_sendBundle` adapter translates and rejects |
@@ -81,7 +81,21 @@ The relevant implementation path is:
 
 `make help` lists every target.
 
-> **TEST-ONLY CREDENTIALS.** Every private key, mnemonic, BLS secret and JWT in this repository is public and well known. Never use them on a network that holds value.
+> **TEST-ONLY CREDENTIALS.** Every private key, mnemonic, BLS secret, and JWT in this repository is public and well known. Never use them on a network that holds value.
+
+---
+
+## Academic Use
+
+If you use `Boost+` in academic work, please cite:
+```bibtex
+@inproceedings{zhang2027boost+,
+  title={{Boost+: Equitable, Incentive-Compatible Block Building}},
+  author={Zhang, Mengqian and Yang, Sen and Nayak, Kartik and Zhang, Fan},
+  booktitle={Proceedings of the Network and Distributed System Security Symposium (NDSS)},
+  year={2027}
+}
+```
 
 ---
 
